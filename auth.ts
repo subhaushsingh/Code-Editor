@@ -3,14 +3,20 @@ import NextAuth from "next-auth"
 import { PrismaAdapter } from '@auth/prisma-adapter';
 import { db } from "./lib/db";
 import authConfig from "./auth.config";
-import { getUserById } from "./modules/auth/actions";
+import { getAccountById, getUserById } from "./modules/auth/actions";
 export const { handlers, signIn, signOut, auth } = NextAuth({
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account,profile }) {
+      console.log("SIGNIN CALLBACK");
+      console.log("User:", user);
+      console.log("Account:", account);     
+
+
+
       if (!user || !account) { return false; }
       const existingUser = await db.user.findUnique({
         where: { email: user.email! }
-      })
+      });
 
       if (!existingUser) {
         const newUser = await db.user.create({
@@ -31,7 +37,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                 token_type: account.token_type,
                 scope: account.scope,
                 id_token: account.id_token,
-                session_state: account.session_state,
+                session_state: account.session_state??null,
               },
             },
           },
@@ -79,6 +85,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       const existingUser = await getUserById(token.sub);
       if(!existingUser) return token;
 
+      const existingAccount = await getAccountById(existingUser.id);
+
       token.name = existingUser.name;
       token.email = existingUser.email; 
       token.role = existingUser.role;
@@ -98,6 +106,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
   secret: process.env.AUTH_SECRET,
   adapter: PrismaAdapter(db),
-  ...authConfig
+  session: { strategy: "jwt" },
+  ...authConfig,
+  
 
 });
